@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Veil Survey — Chart the Uncharted</title>
+<style>
+  :root {
+    --panel: rgba(8, 18, 38, 0.82);
+    --line: rgba(120, 200, 255, 0.35);
+    --ink: #d9ecff;
+    --dim: #8fb4d8;
+    --amber: #ffc857;
+    --green: #7dffb0;
+    --red: #ff6b6b;
+  }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #04060f; }
+  body { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--ink); }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .panel { position: fixed; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px 12px; backdrop-filter: blur(2px); box-sizing: border-box; }
+  .label { font-size: 10px; letter-spacing: 0.18em; color: var(--dim); text-transform: uppercase; }
+  .value { font-size: 20px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .bar { height: 8px; background: rgba(255,255,255,0.12); border-radius: 4px; overflow: hidden; margin-top: 4px; }
+  .bar > i { display: block; height: 100%; background: var(--green); border-radius: 4px; }
+  #topbar { top: 10px; left: 10px; right: 10px; display: flex; gap: 18px; align-items: stretch; }
+  #topbar .cell { min-width: 96px; }
+  #topbar .cell.wide { min-width: 150px; flex: 1; }
+  #topbar .title { min-width: 210px; }
+  #topbar .title h1 { margin: 0; font-size: 19px; letter-spacing: 0.14em; }
+  #topbar .title p { margin: 2px 0 0; font-size: 11px; color: var(--dim); }
+  #objective { top: 96px; left: 10px; max-width: 300px; font-size: 12.5px; line-height: 1.45; }
+  #objective b { color: var(--amber); }
+  #logpanel { top: 96px; right: 10px; width: 300px; max-height: 46vh; overflow: hidden; }
+  #logpanel h2 { margin: 0 0 6px; font-size: 11px; letter-spacing: 0.18em; color: var(--dim); text-transform: uppercase; }
+  #log { list-style: none; margin: 0; padding: 0; font-size: 12.5px; line-height: 1.4; }
+  #log li { padding: 3px 0; border-top: 1px solid rgba(120,200,255,0.12); }
+  #log li:first-child { border-top: 0; }
+  #log li .t { color: var(--amber); font-variant-numeric: tabular-nums; }
+  #hint { bottom: 10px; left: 10px; font-size: 12px; color: var(--dim); }
+  #hint b { color: var(--ink); }
+  #banner { left: 50%; top: 34%; transform: translateX(-50%); text-align: center; border-color: var(--amber);
+    padding: 14px 26px; display: none; }
+  #banner h2 { margin: 0; font-size: 22px; letter-spacing: 0.1em; color: var(--amber); }
+  #banner p { margin: 6px 0 0; font-size: 14px; }
+  .overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(3, 6, 15, 0.72); z-index: 5; }
+  .overlay .card { width: 620px; max-width: 92vw; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; padding: 28px 34px; box-sizing: border-box; }
+  .overlay h1 { margin: 0 0 4px; font-size: 34px; letter-spacing: 0.16em; }
+  .overlay h1 span { color: var(--amber); }
+  .overlay h2 { margin: 0 0 10px; font-size: 15px; color: var(--dim); font-weight: 600; letter-spacing: 0.06em; }
+  .overlay p { font-size: 14.5px; line-height: 1.55; margin: 10px 0; }
+  .overlay .keys { font-size: 13px; color: var(--dim); line-height: 1.7; }
+  .overlay .keys b { color: var(--ink); }
+  .overlay button { margin-top: 14px; font: inherit; font-size: 16px; font-weight: 700; letter-spacing: 0.08em;
+    color: #06101f; background: var(--amber); border: 0; border-radius: 8px; padding: 12px 26px; cursor: pointer; }
+  .overlay table { border-collapse: collapse; font-size: 14.5px; margin: 8px 0; }
+  .overlay td { padding: 4px 18px 4px 0; }
+  .overlay td:last-child { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Veil Survey: pilot the survey ship Kestrel, scan and survey the worlds of the Veil Sector"></canvas>
+
+<div id="topbar" class="panel">
+  <div class="cell title">
+    <h1>VEIL SURVEY</h1>
+    <p>Survey vessel Kestrel &middot; Meridian Survey</p>
+  </div>
+  <div class="cell wide">
+    <div class="label">Fuel</div>
+    <div class="value" id="fuelVal">100%</div>
+    <div class="bar"><i id="fuelBar" style="width:100%"></i></div>
+  </div>
+  <div class="cell">
+    <div class="label">Mission clock</div>
+    <div class="value" id="clockVal">08:00</div>
+  </div>
+  <div class="cell">
+    <div class="label">Charted</div>
+    <div class="value" id="chartVal">0%</div>
+  </div>
+  <div class="cell">
+    <div class="label">Data</div>
+    <div class="value" id="dataVal">0</div>
+  </div>
+  <div class="cell">
+    <div class="label">Samples</div>
+    <div class="value" id="sampleVal">0</div>
+  </div>
+  <div class="cell">
+    <div class="label">Hull</div>
+    <div class="value" id="hullVal">100%</div>
+  </div>
+</div>
+
+<div id="objective" class="panel">
+  <div class="label">Objective</div>
+  <div id="objectiveText"><b>Chart 80% of the sector</b>, then return to the relay beacon before the clock runs out. Scan worlds to reveal them, hold close and slow to survey.</div>
+</div>
+
+<div id="logpanel" class="panel">
+  <h2>Discovery log</h2>
+  <ul id="log"></ul>
+</div>
+
+<div id="hint" class="panel">
+  <b>WASD / arrows</b> thrust &nbsp;&middot;&nbsp; <b>Space</b> or <b>right-click</b> scan &nbsp;&middot;&nbsp;
+  <b>click</b> set course &nbsp;&middot;&nbsp; <b>P</b> pause &nbsp;&middot;&nbsp; <b>R</b> restart &nbsp;&middot;&nbsp; <b>M</b> sound
+</div>
+
+<div id="banner" class="panel"><h2 id="bannerTitle"></h2><p id="bannerText"></p></div>
+
+<div id="titleScreen" class="overlay">
+  <div class="card">
+    <h1>VEIL <span>SURVEY</span></h1>
+    <h2>CHART THE UNCHARTED &mdash; MERIDIAN SURVEY, SECTOR VEIL-7</h2>
+    <p>The colony fleet arrives in one shift. You are the <b>Kestrel</b>, the only survey ship in the sector,
+    and thirteen worlds are still blank on the chart. Fly out, scan them, survey them, and bring the chart home.</p>
+    <p>Fuel burns only when you thrust &mdash; coasting is free, so every burn is a decision. The outer worlds
+    pay two to three times the chart points. The relay beacon refuels you, but the clock never stops.</p>
+    <p class="keys">
+      <b>WASD / arrow keys</b> &mdash; thrust (drift is real: kill your velocity to stop)<br>
+      <b>Space</b> or <b>right-click</b> &mdash; scan pulse, reveals worlds nearby<br>
+      <b>Mouse click</b> &mdash; set a course; the ship flies itself there<br>
+      Hold <b>close and slow</b> beside a world to survey it
+    </p>
+    <button id="launchBtn">LAUNCH THE KESTREL</button>
+  </div>
+</div>
+
+<div id="endScreen" class="overlay">
+  <div class="card">
+    <h1 id="endTitle">CHART COMPLETE</h1>
+    <h2 id="endSub"></h2>
+    <table id="endTable"></table>
+    <p id="endText"></p>
+    <button id="againBtn">FLY AGAIN</button>
+  </div>
+</div>
+
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
